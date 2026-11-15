@@ -236,6 +236,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .pill.good::before { content: "✓"; }
 .pill.bad::before { content: "!"; }
 .pill:empty { display: none; }
+/* «Разобрать»: строка записи и кнопка «Не трата» рядом */
+.revrow { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+.revrow .row { border-top: 0; }
+.revrow .linkbtn { color: var(--muted); font-size: 13px; }
 /* «Новое от Тани» - мягкая цветная плашка, не перебивает главную цифру */
 .news { background: color-mix(in srgb, var(--accent) 9%, var(--card)); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .news .ttl h2 { font-size: 15px; }
@@ -309,6 +313,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
     <section class="card news" id="newsCard" hidden aria-live="polite">
       <div class="cardhead"><div class="ttl"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg></span><h2 id="newsTitle">Новое</h2></div><button type="button" class="linkbtn" data-k="seen">Понятно</button></div>
       <div class="list" id="newsList"></div>
+    </section>
+    <section class="card" id="reviewCard" hidden aria-labelledby="hReview">
+      <div class="cardhead"><div class="ttl"><span class="ico" style="--c:var(--wish)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M17 15l2 2 3-4"/></svg></span><h2 id="hReview">Разобрать</h2></div></div>
+      <p class="hint">Траты из банка, которые бюджет пока не узнал. Нажмите и выберите категорию - для этого получателя запомню. Перевод своим или обмен валюты - «Не трата».</p>
+      <div class="list" id="reviewList"></div>
     </section>
 
     <section class="card" aria-labelledby="hHomeLive">
@@ -725,13 +734,15 @@ input[type="checkbox"] { accent-color: var(--accent); }
   var SYS_EXP = [CORR];
   var NOT_INCOME = { "Остаток на старте": true, "Возврат долга нам": true, "Поправка остатка": true };
   function isCorr(o) { return o.c === CORR; }
+  // «Разобрать»: трата пришла из письма банка, категорию ещё не выбрали. Это настоящая трата - в итоги входит.
+  var REVIEW = "Разобрать";
   var CAT_HINT = {
     "Поправка остатка": "Остаток в приложении не сходится с реальным. Запишите разницу этой категорией, а лучше нажмите на кошелёк во вкладке «Кошельки» - приложение посчитает само. В доходы, расходы и норму на день не входит.",
     "Остаток на старте": "Сколько денег уже лежало в кошельке, когда начали вести бюджет. В доходы месяца не входит.",
     "Возврат долга нам": "Нам вернули долг. Деньги в кошельке прибавятся, но в доходы месяца это не входит."
   };
   var TYPE_HINT = {
-    exp: "Расход - деньги ушли: покупка, оплата, перевод кому-то.",
+    exp: "Расход - деньги ушли: покупка, оплата, перевод кому-то. Оплаты и переводы с Vietcombank Милана бюджет записывает сам из писем банка - их вносить не нужно. Вносите наличные и то, что не пришло из банка.",
     inc: "Доход - деньги пришли к вам. Выберите, в какой кошелёк они легли.",
     xch: "Обмен - деньги переложили между своими кошельками: поменяли доллары на донги или отложили в копилку. Это не расход и не доход."
   };
@@ -895,7 +906,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
       $("hList").textContent = "Найдено: " + list.length;
     } else { list = monthOps(); $("hList").textContent = "Записи за месяц"; }
     $("list").innerHTML = listHTML(list.slice(0, 200)) || (q ? '<div class="empty">Ничего не нашлось.</div>' : '<div class="empty">Записей за этот месяц нет. Нажмите «Записать» внизу.</div>');
-    renderDays(disp); renderDebts(); renderNews();
+    renderDays(disp); renderDebts(); renderNews(); renderReview();
     $("openAdd").style.visibility = state.canWrite ? "" : "hidden";
     renderSoon(); renderToday(); showTab();
   }
@@ -938,7 +949,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
       title = "Обмен"; sub = wn + " → " + (w2 ? w2.name : "?") + " · " + esc(o.who || "");
       amt = fmt(Number(o.a), opCur(o)) + " → " + fmt(Number(o.a2), opCur(o, true));
     } else {
-      title = esc(o.c || "Без категории"); sub = wn + " · " + esc(o.who || "") + (o.pl === "1" ? " · из плана" : "") + (o.n ? " · " + esc(o.n) : "");
+      title = esc(o.c || "Без категории"); sub = wn + " · " + esc(o.who || "") + (o.pl === "1" ? " · из плана" : "") + (o.bp ? " · из банка" : "") + (o.n ? " · " + esc(o.n) : "");
       amt = (o.t === "inc" ? "+" : "-") + fmt(Number(o.a), opCur(o)); cls = o.t === "inc" ? "pos" : "";
     }
     return '<button type="button" class="row" data-id="' + esc(o.id) + '" aria-label="Изменить запись: ' + title + '"><span class="t">' + title + '</span><span class="a num ' + cls + '">' + amt + '</span><span class="s">' + sub + "</span></button>";
@@ -958,6 +969,19 @@ input[type="checkbox"] { accent-color: var(--accent); }
   }
   // Новое от второго человека с прошлого раза на этом телефоне.
   function recWord(n) { var m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? "запись" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? "записи" : "записей"; }
+  function renderReview() {
+    var items = state.ops.filter(function (o) { return o.t === "exp" && o.c === REVIEW; }).sort(function (a, b2) { return a.d === b2.d ? (b2.ts || 0) - (a.ts || 0) : (a.d < b2.d ? 1 : -1); });
+    $("reviewCard").hidden = !items.length || !state.canWrite; if (!items.length) return;
+    $("hReview").textContent = "Разобрать: " + items.length;
+    $("reviewList").innerHTML = items.slice(0, 6).map(function (o) { return '<div class="revrow">' + opRow(o) + '<button type="button" class="linkbtn" data-notspend="' + esc(o.id) + '">Не трата</button></div>'; }).join("") +
+      (items.length > 6 ? '<div class="muted">и ещё ' + (items.length - 6) + " - во вкладке «Записи»</div>" : "");
+  }
+  async function notSpend(btn) {
+    if (btn.textContent !== "Точно не трата?") { btn.textContent = "Точно не трата?"; return; }
+    btn.disabled = true;
+    try { var snap = await gasRun("notSpend", [btn.dataset.notspend]); store.apply(snap); render(); }
+    catch (e) { btn.disabled = false; btn.textContent = e.code === "no_device" ? "Телефон отвязан" : "Нет связи"; }
+  }
   function renderNews() {
     if (!state.settings) { $("newsCard").hidden = true; return; }
     var seen = Number(lsGet("seen") || 0);
@@ -1048,7 +1072,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     if (form.editId || form.fromPlan || form.t === "xch") return [];
     var seen = {}, out = [];
     state.ops.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).forEach(function (o) {
-      if (out.length >= 5 || o.t !== form.t || !o.c || NOT_INCOME[o.c] || isCorr(o) || o.pl === "1" || !wallet(o.w)) return;
+      if (out.length >= 5 || o.t !== form.t || !o.c || NOT_INCOME[o.c] || isCorr(o) || o.c === REVIEW || o.pl === "1" || !wallet(o.w)) return;
       var key = o.c + "|" + o.w + "|" + o.a; if (seen[key]) return; seen[key] = 1; out.push(o);
     });
     return out;
@@ -1360,6 +1384,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     if (!(a > 0)) { err.textContent = "Введите сумму больше нуля."; $("fAmount").focus(); return; }
     var d = $("fDate").value || todayISO();
     var body = { t: form.t, d: d, w: form.w, a: a, who: form.who, n: $("fNote").value.trim(), ts: Date.now() };
+    if (form.editId) { var orig0 = state.ops.filter(function (o) { return o.id === form.editId; })[0]; if (orig0 && orig0.bp && form.t === "exp") body.bp = orig0.bp; }
     if (form.t === "xch") {
       var a2 = parseNum($("fAmount2").value);
       if (!(a2 > 0)) { err.textContent = "Введите, сколько получили после обмена."; $("fAmount2").focus(); return; }
@@ -1503,6 +1528,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     if (t.dataset.close !== undefined) { closeSheet(t.closest(".sheet").id); return; }
     if (t.dataset.newcode) { newCode(t.dataset.newcode); return; }
     if (t.dataset.recon) { openRecon(t.dataset.recon); return; }
+    if (t.dataset.notspend) { notSpend(t); return; }
     if (t.dataset.unlink) { unlinkDevice(t); return; }
     if (t.dataset.tab) { setTab(t.dataset.tab); return; }
     if (t.dataset.quick !== undefined) { var qo = (form.quick || [])[Number(t.dataset.quick)]; if (qo) { form.w = qo.w; form.c = qo.c; $("fAmount").value = String(qo.a).replace(".", ","); liveFormat($("fAmount")); renderForm(); } return; }
