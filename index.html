@@ -1003,7 +1003,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
     var b = balances(), rows = [];
     state.plan.filter(function (p) { return p.t === "exp" && p.c === "Долги"; }).forEach(function (p) {
       var w = wallet(p.w); if (!w) return;
-      var paid = 0; state.ops.forEach(function (o) { if (o.t === "exp" && o.c === "Долги" && o.w === p.w) paid += Number(o.a) || 0; });
+      // в долг засчитываем только выплаты после того, как его записали: прошлые долги тому же человеку - отдельная история
+      var paid = 0; state.ops.forEach(function (o) { if (o.t === "exp" && o.c === "Долги" && o.w === p.w && !(p.ts && Number(o.ts) < Number(p.ts))) paid += Number(o.a) || 0; });
       var total = paid + Number(p.a), pct = total ? Math.round(paid / total * 100) : 0;
       rows.push('<button type="button" class="row" data-plan="' + esc(p.id) + '"><span class="t">Мы должны: ' + esc(p.n) + '</span><span class="a num neg">' + fmt(Number(p.a), w.cur) + '</span><span class="s">до ' + dayLong(p.d) + (paid ? " · уже отдали " + fmt(paid, w.cur) + ", " + pct + "%" : "") + "</span>" + (paid ? '<span class="bar"><i style="width:' + pct + '%"></i></span>' : "") + "</button>");
     });
