@@ -188,6 +188,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .actions { display: flex; gap: 8px; }
 .primary { flex: 1; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 14px; font-size: 16px; }
 .primary:disabled { opacity: .5; }
+.workbtn { border: 0; border-radius: 12px; background: var(--bad); color: #fff; font-weight: 700; padding: 14px 12px; font-size: 14px; }
+.workbtn:disabled { opacity: .5; }
 .ghost { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 14px 16px; }
 .danger { border: 1px solid var(--bad); color: var(--bad); background: transparent; border-radius: 12px; padding: 14px 16px; }
 .err { color: var(--bad); font-size: 14px; min-height: 0; }
@@ -506,6 +508,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     <div class="err" id="fErr" role="alert"></div>
     <div class="actions">
       <button type="button" class="danger" id="fDelete" hidden>Удалить</button>
+      <button type="button" class="workbtn" id="fWork" hidden>Рабочие</button>
       <button type="submit" class="primary" id="fSave">Сохранить</button>
     </div>
   </form>
@@ -1312,6 +1315,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
     updateTax(); updatePlanMatch(); renderQuick();
     $("fDelete").hidden = !form.editId;
     $("fDelete").textContent = "Удалить";
+    // «Рабочие»: трата по работе - в один тап категория «Рабочие деньги» и сохранить. Остаток кошелька меняется, траты дня и семейные итоги - нет.
+    $("fWork").hidden = form.t !== "exp" || form.c === WORK || !!form.fromPlan;
     $("addTitle").textContent = form.editId ? "Изменить запись" : "Новая запись";
   }
   // Налог самозанятого: только новый доход в рублёвый кошелёк; для зарплаты включён сам, сумму можно поправить.
@@ -1622,6 +1627,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
   $("nextM").addEventListener("click", function () { shiftMonth(1); });
   function shiftMonth(k) { var y = Number(state.month.slice(0, 4)), m = Number(state.month.slice(5, 7)) - 1 + k; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; state.month = y + "-" + String(m + 1).padStart(2, "0"); render(); }
   $("addForm").addEventListener("submit", saveForm);
+  $("fWork").addEventListener("click", function () {
+    var wb = $("fWork"); if (wb.disabled) return;
+    form.c = WORK; form.planPick = null; form.editPl = false; wb.disabled = true;
+    saveForm({ preventDefault: function () {} }).finally(function () { wb.disabled = false; });
+  });
   async function addFormCat() {
     var t = form.t, name = await addCategory(t, $("fNewCat").value, $("fErr"));
     if (!name) return;
